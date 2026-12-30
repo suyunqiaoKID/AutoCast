@@ -155,7 +155,23 @@ class CommentaryScheduler:
         self.pending: list[Task] = []
         self.seen: set[str] = set()
         self.history = deque(maxlen=8)
-        self.closed = False
+        self.terminal_priority = 0
+
+    @property
+    def closed(self):
+        return self.terminal_priority > 0
+
+    def _drop_strength(self):
+        before = len(self.pending)
+        self.pending = [t for t in self.pending if t.kind != "live_call"]
+        self.dropped += before - len(self.pending)
+
+    def expire_strength(self):
+        """A side is out or the round ended, even if no winner is known yet."""
+        self._drop_strength()
+        if self.active and self.active.kind == "live_call":
+            self.active = None
+            self.ready = self.until = -inf
 
     def stop_dialogue(self):
         if self.active and self.active.kind == "dialogue":
@@ -185,10 +201,12 @@ class CommentaryScheduler:
         if self.muted or (self.closed and kind not in TERMINAL and kind not in ("review", "dialogue")):
             return
         priority, wait, hold = RULES[kind]
+        if kind in TERMINAL and priority <= self.terminal_priority:
+            self.dropped += 1
+            return
         if kind == "live_call":
-            self.pending = [t for t in self.pending if t.kind != kind]
-            if event["reason"] in ("duel", "clutch"):
-                priority = 70
+            self._drop_strength()
+            priority = {"clutch": 70, "duel": 74}.get(event["reason"], priority)
         if kind == "kill":
             # Let the feed carry routine trades while both teams still have numbers.
             if event.get("opening") is False and event["count"] == 1 and all(
@@ -225,7 +243,7 @@ class CommentaryScheduler:
         if urgent and now < self.ready:
             self.interruptions += 1
         if best.kind in TERMINAL:
-            self.closed = True
+            self.terminal_priority = best.priority
             self.dropped += len(self.pending)
             self.pending.clear()
         elif best.kind in ("kill", "plant", "live_call"):

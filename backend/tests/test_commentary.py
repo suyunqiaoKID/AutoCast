@@ -22,6 +22,39 @@ class SchedulerTests(unittest.TestCase):
     def kill(self, now, count=1):
         self.send(now, "kill", count=count, killer="KID", victim=f"Enemy{count}")
 
+    def test_duel_interrupts_clutch_but_not_plant(self):
+        self.send(0, "live_call", reason="clutch", text="一打二")
+        self.send(.1, "live_call", reason="duel", text="单挑")
+        self.assertEqual(self.q.active.text, "单挑")
+        self.send(.2, "plant")
+        self.send(.3, "live_call", reason="duel", text="回防单挑")
+        self.assertEqual(self.q.active.kind, "plant")
+        self.assertEqual(self.q.interruptions, 2)
+        self.send(1.2)
+        self.assertEqual(self.q.active.text, "回防单挑")
+
+    def test_latest_strength_expires_at_deadline(self):
+        self.send(0, "live_call", reason="join", text="初始")
+        self.send(.1, "live_call", reason="level", text="平局")
+        self.send(.2, "live_call", reason="advantage", text="领先")
+        self.assertEqual([t.text for t in self.q.pending], ["领先"])
+        self.assertEqual(self.q.dropped, 1)
+        self.send(self.q.due)
+        self.assertFalse(self.q.pending)
+        self.assertEqual(self.q.dropped, 2)
+
+    def test_late_terminal_cannot_reopen_finish(self):
+        self.send(0, "finish", team="Home")
+        self.send(.1, "defuse")
+        self.send(5, "win", side="CT", team="Home")
+        self.assertFalse(self.q.active or self.q.pending)
+        self.assertEqual(self.q.dropped, 2)
+        self.send(6, "review", text="复盘")
+        self.assertEqual(self.q.active.kind, "review")
+        self.s.next_round(2)
+        self.send(7, "defuse")
+        self.assertEqual(self.q.active.kind, "defuse")
+
     def test_interrupt_and_dedupe(self):
         self.send(0, "start")
         opening = self.s.events[0]

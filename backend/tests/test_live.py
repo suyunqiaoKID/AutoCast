@@ -72,6 +72,25 @@ class LiveStateTests(unittest.TestCase):
         self.assertTrue(self.source.ingest(packet, stamp))
         return self.source.state.events
 
+    def test_strength_expires_before_winner_is_known(self):
+        for end in ({"ct": 0}, {"phase": "over", "partial": True}):
+            with self.subTest(end=end):
+                self.source = Observer()
+                self.ingest(1)
+                s = self.source.state
+                q = s.commentary
+                q.advance(s, 1)
+                self.ingest(2, 3, 3)
+                q.advance(s, 2)
+                self.assertTrue(q.pending)
+                self.ingest(3, **end)
+                q.advance(s, 3)
+                self.assertFalse(q.active or q.pending or q.closed)
+                self.assertEqual(q.dropped, 1)
+                self.ingest(4, phase="over", win="T")
+                q.advance(s, 4)
+                self.assertEqual(q.active.kind, "live_result")
+
     def test_join_no_fake_kills_and_end_once(self):
         self.assertEqual(self.ingest(1)[0]["reason"], "join")
         self.assertFalse(self.ingest(2))
