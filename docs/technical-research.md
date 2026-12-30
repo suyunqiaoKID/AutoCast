@@ -10,3 +10,8 @@
 | 观战控制 | [第三方命令清单](https://github.com/ArmynC/ArminC-CS2-Cvars/blob/main/cvars/cvarlist.md) 记录 spec_player 等候选命令。GSI 只输出数据。 | 不保证当前比赛环境支持外部控制。只做虚拟切镜和推荐，避免注入、内存读取及反作弊规避。 |
 | OBS | [WebSocket v5 协议](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md) 与 [Browser Source](https://obsproject.com/kb/Browser-Source) 文档可查。透明网页用于合成。 | 暂无场景、录制或开播控制。Replay Buffer 只保留录到的节目画面。 |
 | TTS | [Web Speech](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/speak) 支持语音队列。可由独立浏览器播放并在 OBS 中采集。 | 系统中文声库、OBS 内置浏览器支持、音画同步需实机核对。 |
+
+## v0.2 语音与复盘
+
+- 对照 MDN 的 [cancel](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/cancel)、[voiceschanged](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/voiceschanged_event)、[localService](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService)、[rate](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisUtterance/rate) 与 [volume](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisUtterance/volume)。使用测试声库验证本地筛选、取消及配置传递。实际中文发音与 OBS 输出未验证。
+- 参考 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 与 [本地兼容服务](https://docs.ollama.com/api/openai-compatibility)。使用非流式消息、JSON 对象、choices[0].message.content 和可选 usage.total_tokens。仅以 HTTP 测试替身验证协议，目标模型是否支持 JSON 格式仍需实测。

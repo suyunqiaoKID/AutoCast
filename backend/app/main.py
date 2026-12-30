@@ -10,7 +10,7 @@ from typing import Literal
 from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .director import Style
 from .gsi import Snapshot
@@ -20,7 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class Command(BaseModel):
-    action: Literal["pause", "resume", "restart", "focus", "auto", "style"]
+    action: Literal["pause", "resume", "restart", "focus", "auto", "style",
+                    "silence", "unsilence", "say"]
+    speaker: Literal["A", "B"] = "B"
+    text: str | None = Field(None, max_length=80)
     target: str | None = None
     style: Style | None = None
 
@@ -32,6 +35,9 @@ def matches(value, secret):
 
 def create_app():
     mode = os.getenv("AUTOCAST_MODE", "mock")
+    port = int(os.getenv("AUTOCAST_PORT", "8000"))
+    origins = {f"http://{host}:{number}" for host in ("localhost", "127.0.0.1")
+               for number in (5173, port)}
     admin = os.getenv("AUTOCAST_ADMIN_TOKEN")
     gsi = os.getenv("AUTOCAST_GSI_TOKEN")
     hud = os.getenv("AUTOCAST_HUD_TOKEN")
@@ -55,6 +61,10 @@ def create_app():
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
+            if runtime.analysis:
+                runtime.analysis.cancel()
+                with suppress(asyncio.CancelledError):
+                    await runtime.analysis
             runtime.journal.close()
 
     api = FastAPI(title="AutoCaster", lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -96,6 +106,11 @@ def create_app():
             raise HTTPException(422, "Missing style")
         try:
             value = command.style if command.action == "style" else command.target
+            if command.action == "say":
+                text = (command.text or "").strip()
+                if not text or not text.isprintable():
+                    raise HTTPException(422, "Missing or invalid text")
+                value = {"speaker": command.speaker, "text": text}
             api.state.runtime.control(command.action, value, time.monotonic())
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from None
@@ -103,8 +118,6 @@ def create_app():
 
     @api.websocket("/ws/{role}")
     async def stream(ws: WebSocket, role: str):
-        origins = {f"http://{host}:{port}" for host in ("localhost", "127.0.0.1")
-                   for port in (5173, 8000)}
         if role not in ("hud", "studio") or ws.headers.get("origin") not in origins:
             return await ws.close(code=1008)
         await ws.accept()

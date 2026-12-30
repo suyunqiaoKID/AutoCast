@@ -56,6 +56,9 @@ class Simulator:
                 self.duels.append((losers[-1], winners[i]))
             killer = winners[-1] if s.round % 4 == 0 or i >= 2 else winners[i+1]
             self.duels.append((killer, losers[i]))
+        # Both opening duelists are alive for either ordering. Include holds and comebacks.
+        if s.round % 3 != 0:
+            self.duels[0], self.duels[1] = self.duels[1], self.duels[0]
         s.emit("start")
 
     def advance(self, now):
@@ -88,7 +91,7 @@ class Simulator:
                 attacker.kills += 1
                 attacker.round_kills += 1
                 attacker.combat_at = now
-                s.emit("kill", killer=attacker.name, victim=victim.name,
+                s.emit("kill", opening=not s.feed, killer=attacker.name, victim=victim.name,
                        weapon=attacker.weapon, side=attacker.side, count=attacker.round_kills)
         elif s.phase == "live":
             if self.winner == "CT" and s.bomb == "planted":

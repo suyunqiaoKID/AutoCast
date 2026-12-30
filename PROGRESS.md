@@ -1,5 +1,32 @@
 # AutoCaster 进度
 
+## v0.2 · 2026-12-30
+
+### 解说和模拟赛复盘
+
+- 后端 commentary.py、state.py、runtime.py 和 main.py 实现任务优先级、过期、去重、轮换、抢占、跨回合清理、定时清屏、静默和仅 Mock 可用的鉴权文字插播。simulator.py 标记首杀并调整开场交火顺序，修复首杀方固定输掉回合的偏差。
+- review.py 汇总战绩、首杀、多杀和换边前后的胜负。模拟赛可选本机模型挑选已核实的复盘句，失败自动使用规则。不调用付费服务。scripts/export.py 支持 summary。
+- frontend/src/CommentaryPanel.tsx、speech.ts、Report.tsx 与导播台和 HUD 同步。增加声线、音量、语速、插播、记录和终场面板。backend/__main__.py、start.cmd、Vite 配置支持指定本地端口。
+- README.md、ARCHITECTURE.md、.env.example 和 docs/technical-research.md 记录使用方法、调度规则和接口依据。测试见 backend/tests/、frontend/test-render.mjs、scripts/smoke.py 和 scripts/full_match.py。
+
+### 验收记录
+
+Windows 上使用 Python 3.11 和本地 Node 依赖。默认端口测试期间已有占用，保留原进程，在另一个端口验证。
+
+| 命令 | 结果 |
+| --- | --- |
+| `python -m unittest discover -s backend/tests -v` | 25 项通过，包含密集交火、时钟推进、鉴权、角色轮换、丢弃、静默换图、21 回合统计及超时回退 |
+| `npm.cmd --prefix frontend run build` | TypeScript 与 Vite 构建成功 |
+| `$env:AUTOCAST_PORT="18002"` 后运行 `python scripts/smoke.py` | Vite 双 WebSocket、HTTP 控制、React 服务端渲染和模拟语音通过。100 次控制请求至 HUD 客户端解码 P95 13.42 ms，不含绘制或音频 |
+| `python scripts/full_match.py` | 临时端口，300 ms 数据延迟，完整 21 回合，SPEEDY TURTLE 13 比 8，首杀方赢 14 回合。终场选题播报后第 445 帧字幕清空，SQLite 复盘与 WebSocket 一致 |
+| `python scripts/bench.py` | 五场共 2210 帧，含 SQLite 的本地处理 P95 0.480 ms。1225 次规则文本构造 P95 0.0061 ms |
+
+### 限制与下一步
+
+- 本地模型 HTTP 使用测试替身，浏览器语音使用模拟声库。没有实测推理、真实发声、OBS 混音与音频延迟。当前优先级以字幕投放时间为准，播放被打断后不会续读。
+- 真实比赛仍需授权观战样本和权威服务器事件。当前复盘仅适用于固定名单模拟赛。精选仅列事件，未录制视频。
+- 后续可优先实现 OBS WebSocket 的只读状态与手动场景管理，验证回放缓冲与音频接入。继续禁止自动开播。
+
 ## v0.1 · 2026-12-30
 
 Windows，Python 3.11，Node 24.15.0。开发机未能访问 PyPI 和 npm 在线源，本次复用本机已安装的 Python 包和可校验的前端依赖缓存。未测试全新机器在线安装。

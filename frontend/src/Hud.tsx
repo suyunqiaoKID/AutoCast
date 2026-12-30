@@ -71,6 +71,6 @@ export function Hud({f,online}:{f:Frame;online:boolean}){
       <div><small>K / D</small>{val(p.kills)} / {val(p.deaths)}</div>
       <div><small>本回合击杀</small>{val(p.round_kills)}</div>
     </div>}
-    {line&&online&&<div className="subtitle"><b>{line.speaker==="A"?"战况":"分析"}</b>{line.text}</div>}
+    {line&&online&&<div className="subtitle"><b>{line.kind==="manual"?"模拟插播":line.speaker==="A"?"战况":"分析"}</b>{line.text}</div>}
   </main>
 }

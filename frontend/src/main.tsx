@@ -11,9 +11,9 @@ function App(){
   const [draft,setDraft] = useState("")
   const [error,setError] = useState("")
   const {frame,status,source,reconnect}=useStream(isHud,key)
-  const control=async(action:string,value?:string)=>{
-    try{await send(key,action,value);setError("")}
-    catch(e){setError((e as Error).message)}
+  const control=async(action:string,value?:string,speaker?:"A"|"B")=>{
+    try{await send(key,action,value,speaker);setError("");return true}
+    catch(e){setError((e as Error).message);return false}
   }
   const login=<form onSubmit={e=>{e.preventDefault();setKey(draft);setError("");reconnect()}}>
     <input aria-label="访问令牌" type="password" autoComplete="off" placeholder={isHud?"HUD 令牌":"管理令牌"} value={draft} onChange={e=>setDraft(e.target.value)}/>

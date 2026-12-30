@@ -6,13 +6,16 @@ export type Player = {
   weapon:string|null; money:number|null; kills:number|null; deaths:number|null
   assists:number|null; round_kills:number|null
 }
-export type Call = {id:string; speaker:"A"|"B"; text:string}
+export type Call = {id:string; speaker:"A"|"B"; kind:string; priority:number; text:string}
+export type Command = (action:string,value?:string,speaker?:"A"|"B")=>Promise<boolean>
 type Kill = {id:string; killer:string; victim:string; side:Side; weapon:string; count:number}
 export type Frame = {
+  summary?: import("./Report").Summary
   match:string; seq:number; mode:"mock"|"live"; map:string; round:number; phase:string
   bomb:string; seconds:number|null; paused:boolean; delay:number
   teams:Record<Side,{name:string;score:number|null}>; players:Player[]
   feed:Kill[]; captions:Call[]
+  commentary:{muted:boolean; queued:number; dropped:number; interruptions:number; history:Call[]}
   director:{
     best:string|null; target:string|null; current:string|null; manual:string|null
     scores:Record<string,{score:number; reasons:string[]}>; reason:string; style:string
@@ -56,8 +59,8 @@ export function useStream(hud:boolean, key:string) {
   return {frame,status,source,reconnect:()=>retry(n=>n+1)}
 }
 
-export async function send(key:string, action:string, value?:string){
-  const body = {action,...(action==="style"?{style:value}:{target:value})}
+export async function send(key:string, action:string, value?:string, speaker?:"A"|"B"){
+  const body = {action,...(action==="say"?{text:value,speaker}:action==="style"?{style:value}:{target:value})}
   const response=await fetch("/api/control",{method:"POST",headers:{
     "Content-Type":"application/json","Authorization":"Bearer "+key
   },body:JSON.stringify(body)})

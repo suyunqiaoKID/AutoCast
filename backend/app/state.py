@@ -1,6 +1,8 @@
 from dataclasses import asdict, dataclass, field
 from uuid import uuid4
 
+from .commentary import CommentaryScheduler
+
 
 @dataclass
 class Player:
@@ -44,8 +46,13 @@ class MatchState:
         side: {"name": side, "score": None} for side in ("CT", "T")})
     players: dict[str, Player] = field(default_factory=dict)
     feed: list = field(default_factory=list)
-    captions: list = field(default_factory=list)
+    commentary: CommentaryScheduler = field(default_factory=CommentaryScheduler)
     events: list = field(default_factory=list)
+
+    @property
+    def captions(self):
+        current = self.commentary.active
+        return [current.public()] if current else []
 
     def emit(self, kind, **data):
         event = dict(kind=kind, id=f"{self.match}:{self.seq}:{len(self.events)}",
@@ -57,7 +64,7 @@ class MatchState:
     def next_round(self, number):
         self.round = number
         self.feed.clear()
-        self.captions.clear()
+        self.commentary.reset_round()
         self.bomb, self.carrier, self.seconds = "", None, None
         for p in self.players.values():
             p.combat_at = -100
@@ -68,4 +75,5 @@ class MatchState:
                     phase=self.phase, round=self.round, seconds=self.seconds,
                     bomb=self.bomb, teams=self.teams, observed=self.observed,
                     players=[p.view() for p in self.players.values()],
-                    feed=self.feed, captions=self.captions, events=self.events)
+                    feed=self.feed, captions=self.captions, events=self.events,
+                    commentary=self.commentary.view())

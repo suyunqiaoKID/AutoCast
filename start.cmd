@@ -8,6 +8,4 @@ if not exist "frontend\dist\index.html" (
   call npm.cmd --prefix frontend run build
   if errorlevel 1 exit /b 1
 )
-echo Studio http://127.0.0.1:8000/
-echo HUD    http://127.0.0.1:8000/?hud
 "%PYTHON%" -m backend %*

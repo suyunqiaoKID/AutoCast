@@ -15,7 +15,13 @@ def main():
         if len(secret) < 16 or not secret.isascii() or not secret.isprintable() or secret.strip() != secret:
             parser.error("Use at least 16 printable ASCII characters, without outer spaces")
         os.environ["AUTOCAST_ADMIN_TOKEN"] = secret
-    uvicorn.run("backend.app.main:app", host="127.0.0.1", port=8000, ws_max_size=4096)
+    value = os.getenv("AUTOCAST_PORT", "8000")
+    if not value.isascii() or not value.isdigit() or len(value) > 5 or not 1 <= int(value) <= 65535:
+        parser.error("AUTOCAST_PORT must be between 1 and 65535")
+    port = int(value)
+    print(f"Studio http://127.0.0.1:{port}/")
+    print(f"HUD    http://127.0.0.1:{port}/?hud")
+    uvicorn.run("backend.app.main:app", host="127.0.0.1", port=port, ws_max_size=4096)
 
 
 if __name__ == "__main__":

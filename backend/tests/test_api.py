@@ -24,7 +24,7 @@ PACKET = {
 
 
 def client(mode="mock"):
-    with patch.dict(os.environ, AUTOCAST_MODE=mode, AUTOCAST_DB=":memory:",
+    with patch.dict(os.environ, AUTOCAST_MODE=mode, AUTOCAST_DB=":memory:", AUTOCAST_PORT="8000",
                     AUTOCAST_ADMIN_TOKEN=ADMIN, AUTOCAST_GSI_TOKEN=GSI,
                     AUTOCAST_HUD_TOKEN=HUD, AUTOCAST_INTERVAL="2", AUTOCAST_DELAY="0"):
         return TestClient(create_app(), base_url=URL)
@@ -45,6 +45,24 @@ class ApiTests(unittest.TestCase):
                     self.assertTrue(frame["paused"])
                 self.assertEqual(frame["director"]["current"], "1")
                 self.assertEqual(frame["director"]["style"], "aggressive")
+
+    def test_manual_commentary_access(self):
+        body = {"action": "say", "speaker": "B", "text": "  战术暂停测试  "}
+        with client() as c:
+            self.assertEqual(c.post("/api/control", json=body).status_code, 401)
+            for text in ("  ", "a"*81, "a\nb"):
+                self.assertEqual(c.post("/api/control", json=dict(body, text=text),
+                                        headers=AUTH).status_code, 422)
+            self.assertEqual(c.post("/api/control", headers=AUTH, json=body).status_code, 200)
+            with c.websocket_connect("ws://127.0.0.1:8000/ws/hud", headers=ORIGIN) as ws:
+                ws.send_text("")
+                line = ws.receive_json()["captions"][0]
+                self.assertEqual(line["text"], body["text"].strip())
+                self.assertEqual(line["kind"], "manual")
+                c.post("/api/control", headers=AUTH, json={"action": "silence"})
+                self.assertFalse(ws.receive_json()["captions"])
+        with client("live") as c:
+            self.assertEqual(c.post("/api/control", headers=AUTH, json=body).status_code, 409)
 
     def test_gsi(self):
         with client("live") as c:

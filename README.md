@@ -2,7 +2,7 @@
 
 SPEEDY TURTLE 的开源 CS2 赛事转播工具，仓库名为 AutoCast。
 
-**v0.1 · 本地演示版**　用一场确定性的 5v5 模拟赛体验自动导播、中文双角色规则字幕和透明 OBS 图层。演示不需要安装 CS2、OBS，也无需付费 API 或 GPU。真实观战接入仍处于接口验证阶段。
+**v0.2 · 解说与赛后复盘**　用一场确定性的 5v5 模拟赛体验自动导播、中文双角色规则字幕和透明 OBS 图层。演示不需要安装 CS2、OBS，也无需付费 API 或 GPU。真实观战接入仍处于接口验证阶段。
 
 | 功能 | 当前范围 |
 | --- | --- |
@@ -10,7 +10,8 @@ SPEEDY TURTLE 的开源 CS2 赛事转播工具，仓库名为 AutoCast。
 | 自动导播 | 基于距离、朝向、近期交火、回合击杀、残局和 C4 评分。四种风格，最短停留、切换分差、阵亡切换及手动接管。 |
 | 导播台 | 比分、生命、护甲、武器、资金、K/D/A、击杀、候选分数和推荐理由。 |
 | HUD | 1920×1080 透明页面，阵营色、当前选手、击杀提示、C4 和中文字幕。头像用首字母标识。 |
-| 解说 | A 报战况，B 报回合和比分。可选系统本地中文朗读。没有调用大模型或云端 TTS。 |
+| 解说 | A 报首杀、多杀、C4 与终场，B 报现金差、回合比分和复盘。支持静默、抢占和可选本地语音。 |
+| 模拟赛复盘 | 逐回合胜负、首杀转化、多杀精选、十人统计与 JSON 导出。默认规则选题，可选本机模型。 |
 | Live | 鉴权的 Observer GSI 接收、状态合并和建议镜头。没有游戏控制、专服事件接入、视频采集或自动开播。 |
 
 ## 快速开始
@@ -37,6 +38,19 @@ Linux / macOS 使用 `python3.11 -m venv .venv`，然后执行 `source .venv/bin
 - OBS 添加浏览器源，URL 使用上面的 HUD 地址，宽 1920、高 1080。游戏画面需另行采集。语音仅由点击“本地朗读”的控制台播放，需系统具备中文本地声库，双声线取决于声库数量。OBS 音频采集需单独配置。
 - 所有页面仅供授权观战团队在隔离环境中使用。不要将端口、密钥、观战画面或数据文件提供给参赛选手。
 
+### 试用解说与复盘
+
+- 在控制台展开“声音设置”，选择 A、B 两种本地中文声线并调整音量和语速，再点“本地朗读”。只有一个中文声库时两人共用。声音设置从下一句生效。关闭朗读仅影响本页。
+- 使用管理令牌后可点“全局静默”，停止后续字幕并清空待播队列。恢复解说不会补播旧任务。和比分一样，全局静默也受数据延迟影响。需要立即停掉本机语音时点“关闭朗读”。
+- 在模拟赛准备或交火阶段可发送 1 到 80 个可打印字符的插播。该内容会显示在图层并写入数据库，切勿输入隐私或密钥。高优先级事件可打断插播，超时或跨回合时丢弃。状态栏中的抢占和丢弃计数按场累计。
+- 想快速查看复盘，可在启动前设置 `$env:AUTOCAST_INTERVAL="0.1"`。终场后在导播台顶部查看全场数据。多杀局指同一选手单回合至少两次击杀，首杀转化统计拿到首杀且最终赢下回合的次数。精选条目是事件记录，不包含视频。
+
+### 可选的本机复盘模型
+
+默认不会请求模型。仅在 Mock 模式下，设置 `AUTOCAST_REVIEW_MODEL` 为已在本机运行的模型名后，每场终场请求一次 `http://127.0.0.1:11434/v1/chat/completions`。可用 `AUTOCAST_REVIEW_PORT` 修改端口，服务需要鉴权时用 `AUTOCAST_REVIEW_KEY`。仅连接用户信任的本机服务，程序不会下载模型。
+
+程序只发送从模拟赛提取的候选复盘句。模型返回形如 `{"index":1}` 的编号，应用从候选列表取出原句。模型不能改写或追加战况。超时 4 秒、格式错误或越界时自动回退到规则选题。仅显示服务实际返回的 total_tokens，不估算费用。Live 不调用此功能。
+
 ### 开发模式
 
 激活 Python 虚拟环境，安装上述依赖。两个终端分别运行以下命令。
@@ -57,6 +71,7 @@ npm --prefix frontend run dev
 
 | 变量 | 默认或要求 |
 | --- | --- |
+| AUTOCAST_PORT | 本机后端端口，默认 8000。若被占用，在启动前设置 `$env:AUTOCAST_PORT="18002"`，访问终端显示的地址。使用 Vite 时两个终端设置相同端口，GSI 的 URI 也需对应修改。 |
 | AUTOCAST_MODE | mock 或 live，默认 mock，不能混合 |
 | AUTOCAST_INTERVAL | 每个模拟步长的现实秒数，默认 1，范围 0.05 到 10 |
 | AUTOCAST_DELAY | 统一数据延迟，默认 0 秒，最大 300 秒。覆盖字幕、比分、击杀及导播信息，不改变视频。 |
@@ -75,7 +90,7 @@ npm --prefix frontend run dev
 | 地址 | 协议及权限 |
 | --- | --- |
 | /api/gsi | POST JSON，Live 专用，auth.token 校验，限制 512 KiB |
-| /api/control | POST JSON，Authorization Bearer 管理令牌。action 可用 pause、resume、restart、focus、auto、style。focus 带 target，style 带 style。Live 仅允许变更建议风格和恢复自动建议。 |
+| /api/control | POST JSON，Authorization Bearer 管理令牌。action 可用 pause、resume、restart、focus、auto、style。focus 带 target，style 带 style。silence 和 unsilence 控制全局静默。Mock 可用 say，带 speaker（A 或 B）和 text。Live 仅允许 style、auto、silence 和 unsilence。 |
 | /ws/studio、/ws/hud | WebSocket 首条消息发送对应令牌文本，Mock 可传空字符串。随后接收完整 JSON 快照或心跳。 |
 | /api/health | GET，12 秒未收到 Live 合法包会标记数据源离线 |
 
@@ -83,9 +98,10 @@ npm --prefix frontend run dev
 python scripts/export.py
 python scripts/export.py --format csv
 python scripts/export.py --format jsonl
+python scripts/export.py --format summary
 ```
 
-默认列出场次，导出时选择最近一场，可加 `--match 场次ID` 和 `--db 数据库路径`。CSV 给出最后一帧的选手统计，JSONL 按序输出快照和接收时间。保留个人标识的记录仅供内部复盘。数据库含观战数据，请自行限制访问和保留时间。
+默认列出场次，导出时选择最近一场，可加 `--match 场次ID` 和 `--db 数据库路径`。CSV 给出最后一帧的选手统计，JSONL 按序输出快照和接收时间。summary 导出 v0.2 起已结束的模拟场次的比分、逐回合结果、选手、多杀精选和选题信息。保留个人标识的记录仅供内部复盘。数据库含观战数据，请自行限制访问和保留时间。
 
 ## 验收
 
@@ -93,9 +109,10 @@ python scripts/export.py --format jsonl
 python -m unittest discover -s backend/tests -v
 npm --prefix frontend run build
 python scripts/smoke.py
+python scripts/full_match.py
 python scripts/bench.py
 ```
 
-运行 smoke.py 前释放 8000 和 5173 端口。脚本自行启动临时服务，连接两个 WebSocket 客户端，验证 React HUD 标记并测量代理往返。bench.py 用临时数据库运行 5 场加速模拟赛。具体结果和局限见 [进度记录](PROGRESS.md)。
+运行 smoke.py 前确认后端端口和 5173 空闲。脚本自行启动临时服务，连接两个 WebSocket 客户端，验证 React HUD 标记并测量代理往返。full_match.py 在临时端口跑完 21 回合，并比对延迟 HUD 和导出数据。bench.py 用临时数据库运行 5 场加速模拟赛。具体结果和局限见 [进度记录](PROGRESS.md)。
 
 [系统架构](ARCHITECTURE.md) · [接口调研](docs/technical-research.md) · [数据能力矩阵](docs/data-capability-matrix.md) · [MIT 许可证](LICENSE)

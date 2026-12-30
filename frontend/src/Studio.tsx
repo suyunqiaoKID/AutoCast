@@ -1,40 +1,16 @@
-import { useEffect, useRef, useState } from "react"
+import { Report } from "./Report"
+import { CommentaryPanel } from "./CommentaryPanel"
 import { Crest, Feed, Roster, Score } from "./Hud"
-import type { Call, Frame } from "./stream"
+import type { Command, Frame } from "./stream"
 
 const styles = {balanced:"均衡",aggressive:"进攻",tactical:"战术",cinematic:"长镜头"}
 
-function Voice({line}:{line?:Call}){
-  const [enabled,toggle] = useState(false)
-  const [error,report] = useState("")
-  const last = useRef("")
-  useEffect(()=>{
-    if(!enabled || !line || last.current===line.id) return
-    last.current=line.id
-    const audio=window.speechSynthesis
-    const voices=audio.getVoices().filter(v=>v.localService&&v.lang.startsWith("zh"))
-    if(!voices.length){report("系统无本地中文语音");return}
-    report("")
-    const u=new SpeechSynthesisUtterance(line.text)
-    u.voice=voices[line.speaker==="B"?1:0]??voices[0]
-    u.rate=line.speaker==="A"?1.22:1
-    audio.cancel()
-    audio.speak(u)
-  },[enabled,line])
-  useEffect(()=>()=>window.speechSynthesis?.cancel(),[])
-  return <button disabled={typeof window==="undefined" || !("speechSynthesis" in window)} onClick={()=>{
-    window.speechSynthesis.cancel();last.current="";report("");toggle(!enabled)
-  }}>{enabled?error||"关闭语音":"本地朗读"}</button>
-}
-
-type Command=(action:string,value?:string)=>void
 export function Studio({f,control,source}:{f:Frame;control:Command;source:boolean}){
   const d=f.director
   const lookup=(id:string|null)=>f.players.find(p=>p.id===id)
   const current=lookup(d.current),best=lookup(d.best)
   const ranking=Object.entries(d.scores).sort((a,b)=>b[1].score-a[1].score)
   const mock=f.mode==="mock"
-  const top=f.captions[0]
   return <>
     <div className="tools">
       <div><span className="tag">{mock?"MOCK":"LIVE GSI"}</span>
@@ -47,6 +23,7 @@ export function Studio({f,control,source}:{f:Frame;control:Command;source:boolea
         <a className="primary" href="/?hud" target="_blank" rel="noreferrer">打开 HUD ↗</a>
       </div>
     </div>
+    {mock&&f.summary&&<Report summary={f.summary}/>}
     <section className="desk">
       <div className="left">
         <article className="stage">
@@ -65,11 +42,7 @@ export function Studio({f,control,source}:{f:Frame;control:Command;source:boolea
           <div className="strip"><span className="led"/>{source?"数据源在线":"信号中断"}<span>延迟 {f.delay}s</span><span className="right">FRAME　{String(f.seq).padStart(5,"0")}</span></div>
         </article>
         <div className="bottom">
-          <article className="calls">
-            <div className="section-title"><h3>中文解说</h3><Voice line={source?top:undefined}/></div>
-            {f.captions.slice(0,4).map(c=><div className="call" key={c.id}><b>{c.speaker==="A"?"战况":"分析"}</b>{c.text}</div>)}
-            {!top&&<p>等待解说事件</p>}
-          </article>
+          <CommentaryPanel f={f} control={control} source={source}/>
           <article className="kills"><div className="section-title"><h3>回合击杀</h3><small>KILL FEED</small></div>
           <Feed f={f}/>{!f.feed.length&&<p>{mock?"本回合暂无击杀":"等待权威击杀事件源"}</p>}</article>
         </div>

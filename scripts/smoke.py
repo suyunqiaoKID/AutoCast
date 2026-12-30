@@ -20,9 +20,10 @@ ORIGIN = "http://127.0.0.1:5173"
 async def smoke():
     token = secrets.token_hex(20)
     os.environ.update(AUTOCAST_MODE="mock", AUTOCAST_DB=":memory:", AUTOCAST_INTERVAL="0.2",
-                      AUTOCAST_DELAY="0", AUTOCAST_ADMIN_TOKEN=token)
+                      AUTOCAST_DELAY="0", AUTOCAST_REVIEW_MODEL="", AUTOCAST_ADMIN_TOKEN=token)
+    port = int(os.getenv("AUTOCAST_PORT", "8000"))
     backend = uvicorn.Server(uvicorn.Config("backend.app.main:app", host="127.0.0.1",
-                                            port=8000, log_level="warning"))
+                                            port=port, log_level="warning"))
     task = asyncio.create_task(backend.serve())
     vite = await asyncio.create_subprocess_exec(
         "node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1",
@@ -31,7 +32,7 @@ async def smoke():
         async with httpx.AsyncClient(base_url=ORIGIN, trust_env=False, timeout=3) as http:
             for _ in range(60):
                 if vite.returncode is not None or task.done():
-                    raise RuntimeError("Check ports 8000 and 5173")
+                    raise RuntimeError(f"Check ports {port} and 5173")
                 try:
                     if backend.started and (await http.get("/api/health")).is_success:
                         break
@@ -76,7 +77,17 @@ async def smoke():
                 print(f"HTTP command to decoded HUD snapshot: n=100, P95={quantiles(latency,n=100)[94]:.2f} ms")
                 render = await asyncio.create_subprocess_exec(
                     "node", "test-render.mjs", cwd=ROOT/"frontend", stdin=asyncio.subprocess.PIPE)
-                await render.communicate(json.dumps(a).encode())
+                from backend.app.runtime import Runtime
+                demo = Runtime("mock", ":memory:", 0, 1)
+                try:
+                    for tick in range(600):
+                        if not demo.source.advance(tick):
+                            break
+                        demo.publish(tick, {})
+                    data = {"frame": a, "summary": demo.summary}
+                    await render.communicate(json.dumps(data).encode())
+                finally:
+                    demo.journal.close()
                 assert render.returncode == 0
     finally:
         backend.should_exit = True
