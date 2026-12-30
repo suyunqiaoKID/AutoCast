@@ -10,6 +10,7 @@ export type Call = {id:string; speaker:"A"|"B"; kind:string; priority:number; te
 export type Command = (action:string,value?:string,speaker?:"A"|"B")=>Promise<boolean>
 type Kill = {id:string; killer:string; victim:string; side:Side; weapon:string; count:number}
 export type Frame = {
+  observer?: {complete:boolean}
   summary?: import("./Report").Summary
   deepseek?: {model:string; calls:number; limit:number; aired:number; dropped:number
     pending:boolean; error:string|null; latency:number|null; tokens:number; metered:number}

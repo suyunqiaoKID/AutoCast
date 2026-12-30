@@ -8,6 +8,7 @@ export function Crest({night=false}:{night?:boolean}){
 }
 
 export const phases:Record<string,string> = {
+  bomb:"C4 已安装",defuse:"正在拆包",timeout_ct:"防守暂停",timeout_t:"进攻暂停",
   warmup:"热身",freezetime:"准备阶段",live:"回合进行中",over:"回合结束",
   halftime:"半场换边",gameover:"比赛结束",intermission:"中场休息",paused:"暂停",waiting:"等待观战"
 }
@@ -15,10 +16,13 @@ const val = (n:number|null)=> n??"–"
 const clock = (sec:number|null)=>sec===null?"--:--":Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")
 export function Score({f}:{f:Frame}){
   function team(side:Side){
+    const roster = f.players.filter(p=>p.side===side)
+    const alive = f.mode==="live" && (!f.observer?.complete || roster.some(p=>p.hp===null))
+      ? "–" : roster.filter(p=>!!p.hp).length
     const team=f.teams[side]
     return <div className={"team "+side}>
       {f.mode==="mock"&&<Crest night={team.name==="NIGHTFALL"}/>}
-      <div><strong>{team.name}</strong><small>{side}　{f.players.filter(p=>p.side===side&&!!p.hp).length} ALIVE</small></div>
+      <div><strong>{team.name}</strong><small>{side}　{alive} ALIVE</small></div>
       <b>{val(team.score)}</b>
     </div>
   }
@@ -27,7 +31,7 @@ export function Score({f}:{f:Frame}){
     <div className={"clock "+(f.bomb==="planted"?"danger":"")}>
       <small>ROUND {f.round||"–"}</small>
       <b>{clock(f.seconds)}</b>
-      <span>{f.bomb==="planted"?"C4 已安装":f.bomb==="defused"?"C4 已拆除":f.paused?"模拟已暂停":phases[f.phase]??f.phase}</span>
+      <span>{f.bomb==="defusing"?"正在拆包":f.bomb==="planted"?"C4 已安装":f.bomb==="defused"?"C4 已拆除":f.paused?"模拟已暂停":phases[f.phase]??f.phase}</span>
     </div>
     {team("T")}
   </div>

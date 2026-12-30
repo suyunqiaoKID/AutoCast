@@ -68,9 +68,19 @@ def strength(state):
     return tuple(sum(p.alive for p in team) for team in sides)
 
 
-def situation(s: MatchState, report, fresh_roster=False):
+def situation(s: MatchState, report):
     """Build facts exclusively from normalized fields. Never pass GSI text to the model."""
     kinds = {e["kind"] for e in s.events}
+    if s.mode == "live":
+        for event in s.events:
+            if event["kind"] == "live_result" and s.phase == "over":
+                return Beat("result", {"阶段": "回合结束", "胜方": event["side"], "主喊已报": "胜负"})
+            if event["kind"] == "live_call":
+                label = {"join": "观战接入", "duel": "单挑", "clutch": "残局",
+                         "advantage": "人数优势", "level": "人数回到均势"}[event["reason"]]
+                return Beat(event["reason"], {"阶段": label, "主喊已报": "双方存活人数",
+                            "防守存活": event["ct"], "进攻存活": event["t"],
+                            "包已下": s.bomb in ("planted", "defusing")})
     if "win" in kinds and report.rounds:
         r = report.rounds[-1]
         # Only the mock simulator has authoritative kill / round winner events here.
@@ -102,11 +112,6 @@ def situation(s: MatchState, report, fresh_roster=False):
         if ct is not None and t is not None and ct+t:
             return Beat("freeze", {"阶段": "回合准备", "防守方比分": ct, "进攻方比分": t},
                         turns=("B", "A"))
-    if s.mode == "live" and fresh_roster and s.phase in ("live", "bomb"):
-        counts = strength(s)
-        if counts and min(counts) == 1 and max(counts) >= 2:
-            return Beat("clutch", {"阶段": "残局", "防守存活": counts[0],
-                                   "进攻存活": counts[1], "包已下": s.bomb == "planted"})
     return None
 
 
@@ -133,7 +138,7 @@ def parse_lines(content, beat):
         if re.search(r"拆(?!开|散|分)|下包|包已|守包|埋包|包下|炸弹", plain) and not (
                 beat.kind == "plant" or beat.facts.get("拆包成功") or beat.facts.get("包已下")):
             raise ValueError("Unverified bomb fact")
-        if beat.kind in ("opening", "freeze", "clutch", "plant") and re.search(
+        if beat.kind not in ("wrap", "result") and re.search(
                 r"赢了|输了|拿下了|翻盘了|拆掉了|结束了|团灭|打完了", plain):
             raise ValueError("Premature result")
         if beat.kind == "freeze" and re.search(r"首杀|杀了|残局|翻盘|拿下了", plain):
@@ -224,7 +229,7 @@ class Booth:
             await asyncio.gather(task, return_exceptions=True)
         await self.provider.client.aclose()
 
-    def observe(self, s, report, now, paused, fresh_roster=False):
+    def observe(self, s, report, now, paused):
         scope = (s.match, s.round)
         if self.scope != scope:
             if not self.scope or self.scope[0] != s.match:
@@ -239,8 +244,11 @@ class Booth:
         if (paused or s.commentary.muted or self.task or self.lines or now < self.backoff
                 or self.attempts >= self.provider.settings.limit):
             return 0
-        beat = situation(s, report, fresh_roster)
+        beat = situation(s, report)
         if not beat or beat.kind in self.seen or len(self.seen) >= 3:
+            return 0
+        # Reserve the final live opportunity for a clutch, plant or round result.
+        if s.mode == "live" and len(self.seen) >= 2 and beat.kind in ("join", "level", "advantage"):
             return 0
         self.seen.add(beat.kind)
         self.guard, self.beat = signature, beat

@@ -15,7 +15,8 @@ export function Studio({f,control,source}:{f:Frame;control:Command;source:boolea
     <div className="tools">
       <div><span className="tag">{mock?"MOCK":"LIVE GSI"}</span>
         <strong>{f.map.replace("de_","").toUpperCase()||"等待地图"}</strong>
-        <span>{mock?"BO1 · 5v5 模拟赛":"仅观战建议"}</span>
+        <span>{mock?"BO1 · 5v5 模拟赛":!source?"观战信号中断":f.observer?.complete?
+          "观战数据完整 · 5v5":"等待十人血量 · 请确认已进入观战席"}</span>
       </div>
       <div>
         {mock&&<><button onClick={()=>control(f.paused?"resume":"pause")} disabled={f.phase==="gameover"}>{f.paused?"继续比赛":"暂停模拟"}</button>
@@ -39,7 +40,7 @@ export function Studio({f,control,source}:{f:Frame;control:Command;source:boolea
             </div>
             <Roster f={f} side="T"/>
           </div>
-          <div className="strip"><span className="led"/>{source?"数据源在线":"信号中断"}<span>延迟 {f.delay}s</span><span className="right">FRAME　{String(f.seq).padStart(5,"0")}</span></div>
+          <div className="strip"><span className={source?"led":"led off"}/>{source?"数据源在线":"信号中断"}<span>延迟 {f.delay}s</span><span className="right">FRAME　{String(f.seq).padStart(5,"0")}</span></div>
         </article>
         <div className="bottom">
           <CommentaryPanel f={f} control={control} source={source}/>

@@ -21,3 +21,8 @@
 - 对照 [DeepSeek 首次调用](https://api-docs.deepseek.com/) 与 [Chat Completion](https://api-docs.deepseek.com/api/create-chat-completion/)。使用 Bearer 认证和 POST https://api.deepseek.com/chat/completions，默认 deepseek-flash，非流式，thinking.type 设为 disabled，max_tokens 为 160。仅接受正常结束的完整回复，用量读取 usage.total_tokens。
 - 根据 [JSON Output](https://api-docs.deepseek.com/guides/json_mode/) 设置 response_format.type 为 json_object，在提示中给出 JSON 样例，空内容和格式异常按失败处理。 [赛事公开介绍](https://www.csgo.com.cn/article/details/20241101/225768.html) 仅作解说背景参考。角色和台词为原创设计，未使用录音或真人音色。
 - 使用 HTTP 模拟响应验证请求和 WebSocket 字幕。尚未使用实际账户验证延迟、计费、模型输出质量或可用率。启用前请核对赛事数据外发权限。
+
+## v0.4 同机 CS2 观战
+
+- [CS2 接入说明](https://github.com/osztenkurden/csgogsi/blob/master/docs/integration.md)、[观战 HUD 安装示例](https://github.com/Nodwin-Gaming/cs2-hud-sample)、[GSI 模板](https://github.com/Nescabir/go-cs2-gsi/blob/master/gamestate_integration_template.cfg) 交叉核对 game/csgo/cfg、命名、重启和观战权限。此次仍无法直接读取 Valve Wiki 正文。
+- 参照 [CS2 接收器字段](https://github.com/Abobibius/CS2-C-GSI-Server) 和 [观战 HUD 字段表](https://github.com/fyflo/CS-CS2-CSGO-HUDS-Observer-fyflo) 核对 round.phase、round.win_team、map.round、玩家血量和 phase_countdowns。回合结束时 map.round 与比分更新可能错帧，当前只在已有上一帧时处理提前递增，首次恰在结算时接入可能偏一局。未验证加时、实际换边、恢复存档与版本差异。

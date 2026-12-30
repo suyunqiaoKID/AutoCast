@@ -28,6 +28,9 @@ try {
   assert.ok(aiHud.includes("分析 · AI") && aiHud.includes("这分还早呢。"))
   const live = {...f,mode:"live",captions:[]}
   const idleHud = renderToStaticMarkup(createElement(Hud,{f:live,online:true}))
+  const observer = {...live,observer:{complete:true}}
+  const connected = renderToStaticMarkup(createElement(Studio,{f:observer,control:()=>{},source:true}))
+  assert.ok(connected.includes("观战数据完整"))
   const liveStudio = renderToStaticMarkup(createElement(Studio,{f:live,control:()=>{},source:true}))
   assert.ok(!idleHud.includes(f.captions[0].text))
   assert.ok(!liveStudio.includes("模拟插播内容"))

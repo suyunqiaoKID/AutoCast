@@ -16,7 +16,7 @@ function App(){
     catch(e){setError((e as Error).message);return false}
   }
   const login=<form onSubmit={e=>{e.preventDefault();setKey(draft);setError("");reconnect()}}>
-    <input aria-label="访问令牌" type="password" autoComplete="off" placeholder={isHud?"HUD 令牌":"管理令牌"} value={draft} onChange={e=>setDraft(e.target.value)}/>
+    <input aria-label="访问令牌" type="password" autoComplete="off" placeholder={isHud?"HUD 令牌":"管理令牌（非 API Key）"} value={draft} onChange={e=>setDraft(e.target.value)}/>
     <button>连接</button>
   </form>
   if(isHud) return frame?<Hud f={frame} online={source}/>:<div className="waiting">{status}{status==="需要有效令牌"&&login}</div>
@@ -26,7 +26,7 @@ function App(){
       {login}
     </header>
     {error&&<div role="alert">{error}</div>}
-    {frame?<Studio f={frame} control={control} source={source}/>:<p className="empty">{status} · 请检查后端与观战信号</p>}
+    {frame?<Studio f={frame} control={control} source={source}/>:<p className="empty">{status} · 请确认已连接后端。Live 需输入终端的管理令牌，并在 CS2 观战席等待 GSI 数据</p>}
   </main>
 }
 

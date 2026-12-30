@@ -1,5 +1,13 @@
 # AutoCaster 进度
 
+## v0.4 · 2026-12-30
+
+- 增加 `--live`、`--cs2-dir` 与 backend/observer_setup.py。同机安装自己的 GSI 配置并复用，自动生成独立的管理、HUD 和 GSI 令牌。Live 接入可与 `--deepseek` 组合。
+- 观战端支持中途加入、人数变化、残局、C4 与回合胜方。前端显示观战数据完整性。未取得近期完整十人血量时暂停新的模型请求。保持 Mock 独立，Live 不注入游戏、不控制镜头、不开播。
+- `python -m unittest discover -s backend/tests -v` 45 项通过。`npm.cmd --prefix frontend run build` 通过。`python scripts/smoke.py` 验证双 WebSocket、控制、渲染和模拟语音，100 次命令至 HUD 解码 P95 为 8.65 ms。`python scripts/full_match.py` 通过 21 回合，13 比 8，第 445 帧清屏。
+- `python scripts/live_smoke.py` 通过。临时目录生成 CFG，使用本机 Uvicorn 接收合成 GSI，验证未鉴权请求拒绝、第九回合 4 对 3 加入、模拟 DeepSeek 接话、延迟 HUD、下包和明确 T 方获胜。
+- 已验证识别 Windows 默认 CS2 目录，未修改实际游戏配置。未启动 CS2、连接真实比赛、请求付费接口或实测 OBS。下一步在授权观战席核实 GSI 版本、回合边界、延迟和语音质量。
+
 ## v0.3 · 2026-12-30
 
 ### 中文双人解说与可选的 DeepSeek

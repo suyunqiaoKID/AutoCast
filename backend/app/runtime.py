@@ -57,14 +57,16 @@ class Runtime:
                     self.summary["method"] = "pending"
         air = 0
         if self.booth and not timer:
-            players = raw.get("allplayers") or {}
-            fresh = len(players) == 10 and all(
-                (p.get("state") or {}).get("health") is not None for p in players.values())
-            air = self.booth.observe(s, self.report, now, self.paused, fresh)
+            blocked = self.mode == "live" and (
+                self.source.complete_at is None or now - self.source.complete_at >= 12)
+            air = self.booth.observe(s, self.report, now, self.paused or blocked)
         narrate(s, now)
         if not timer:
             self.decision = self.director.decide(s, now)
         frame = dict(**s.view(), director=self.decision, paused=self.paused, delay=self.delay)
+        if self.mode == "live":
+            full = self.source.complete_at
+            frame["observer"] = {"complete": full is not None and now - full < 12}
         if self.booth:
             frame["deepseek"] = self.booth.view()
         if self.summary:
@@ -88,10 +90,10 @@ class Runtime:
             self.publish(now, {"timer": "dialogue"}, timer=True)
 
     def ingest(self, packet, raw, now):
-        self.received = now
         muted = self.state.commentary.muted
         if not self.source.ingest(packet, now):
             return False
+        self.received = now
         self.state.commentary.muted = muted
         self.publish(now, raw)
         return True

@@ -12,6 +12,10 @@ def describe(event, state):
     """Short calls that still work if no language service is reachable."""
     kind = event["kind"]
     turn = state.round
+    if kind == "live_call":
+        return "A", event["text"]
+    if kind == "live_result":
+        return "A", ("这分让防守方守住了！" if event["side"] == "CT" else "进攻方把这分拿到了！")
     if kind == "kill":
         name, victim, count = event["killer"], event["victim"], event["count"]
         if event.get("opening"):
@@ -108,6 +112,8 @@ RULES = {
     "start": (10, 3, 3),
     "manual": (20, 5, 3),
     "dialogue": (18, 2, 2.3),
+    "live_call": (50, 1.2, 1.7),
+    "live_result": (90, 2, 2.2),
     "kill": (40, 2.6, 1.8),
     "plant": (78, 2, 1),
     "defuse": (85, 2, 1.6),
@@ -116,7 +122,7 @@ RULES = {
     "finish": (100, 3, 4),
     "review": (15, 8, 4),
 }
-TERMINAL = {"win", "half", "finish", "defuse"}
+TERMINAL = {"live_result", "win", "half", "finish", "defuse"}
 
 
 @dataclass(frozen=True)
@@ -179,6 +185,10 @@ class CommentaryScheduler:
         if self.muted or (self.closed and kind not in TERMINAL and kind not in ("review", "dialogue")):
             return
         priority, wait, hold = RULES[kind]
+        if kind == "live_call":
+            self.pending = [t for t in self.pending if t.kind != kind]
+            if event["reason"] in ("duel", "clutch"):
+                priority = 70
         if kind == "kill":
             # Let the feed carry routine trades while both teams still have numbers.
             if event.get("opening") is False and event["count"] == 1 and all(
@@ -218,9 +228,9 @@ class CommentaryScheduler:
             self.closed = True
             self.dropped += len(self.pending)
             self.pending.clear()
-        elif best.kind in ("kill", "plant"):
+        elif best.kind in ("kill", "plant", "live_call"):
             # Do not replay an earlier duel or analysis after a more important call.
-            keep = [t for t in self.pending if t.kind != "start"
+            keep = [t for t in self.pending if t.kind not in ("start", "live_call")
                     and not (t.kind == "kill" and t.priority < best.priority)]
             self.dropped += len(self.pending) - len(keep)
             self.pending = keep
