@@ -1,0 +1,12 @@
+# 接口调研与实测边界
+
+以下“文档确认”只代表查到接口定义。当前验收不依赖运行游戏、专服、OBS 或付费服务。
+
+| 项目 | 查证结果与来源 | 仍待验证 |
+| --- | --- | --- |
+| GSI | [Valve 入口](https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration) 此次无法直接读取。交叉检查 [CS2 接收器源码](https://github.com/antonpup/CounterStrike2GSI/blob/master/CounterStrike2GSI/GameState.cs)、[配置和权限](https://github.com/osztenkurden/csgogsi/blob/master/docs/integration.md) 和 [示例](https://github.com/st0nie/gsi-cs2-rs/blob/main/gsi_cfg/gamestate_integration_fast.cfg)。客户端向指定 URL POST，观战可选 allplayers 等数据块。 | 目标版本实际发包频率、旁观权限、重连与换边形态。只接受授权观战机。 |
+| CounterStrikeSharp | [EventPlayerDeath](https://docs.cssharp.dev/api/CounterStrikeSharp.API.Core.EventPlayerDeath.html) 对应 player_death。 | 插件版本、服务器时间与 GOTV 偏移未实测。 |
+| MatchZy | [配置说明](https://shobhit-pathak.github.io/MatchZy/configuration/) 支持 matchzy_remote_log_url 与请求头鉴权，也能导出 CSV。 | 暂未接入，先验证事件 ID、字段和重试语义。 |
+| 观战控制 | [第三方命令清单](https://github.com/ArmynC/ArminC-CS2-Cvars/blob/main/cvars/cvarlist.md) 记录 spec_player 等候选命令。GSI 只输出数据。 | 不保证当前比赛环境支持外部控制。只做虚拟切镜和推荐，避免注入、内存读取及反作弊规避。 |
+| OBS | [WebSocket v5 协议](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md) 与 [Browser Source](https://obsproject.com/kb/Browser-Source) 文档可查。透明网页用于合成。 | 暂无场景、录制或开播控制。Replay Buffer 只保留录到的节目画面。 |
+| TTS | [Web Speech](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/speak) 支持语音队列。可由独立浏览器播放并在 OBS 中采集。 | 系统中文声库、OBS 内置浏览器支持、音画同步需实机核对。 |
