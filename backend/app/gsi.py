@@ -131,7 +131,10 @@ class Observer:
         if s.phase not in ("live", "bomb", "defuse") or self.round_result:
             return
         previous, self.last_strength = self.last_strength, counts
-        if counts == previous or not min(counts) or s.events:
+        if not min(counts):
+            s.commentary.expire_strength()
+            return
+        if counts == previous or s.events:
             return
         ct, t = counts
         if ct == t == 1:
@@ -236,6 +239,8 @@ class Observer:
             self.round_result = True
             if not any(e["kind"] == "defuse" for e in s.events):
                 s.emit("live_result", side=r.win_team)
+        if s.phase in ("over", "gameover") and not s.events:
+            s.commentary.expire_strength()
         if not ending and s.phase != "gameover":
             self.observe_fight(s, packet.allplayers or {})
         return True

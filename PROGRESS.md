@@ -1,5 +1,10 @@
 # AutoCaster 进度
 
+## 待评审 · 2026-12-30
+
+- 调整 Live 单挑抢占和人数提示过期处理，补计被替换的待播提示。避免同回合迟到的低级别结算覆盖终场。新增 4 项回归测试。
+- `python -m unittest discover -s backend/tests -v` 49 项通过，`npm --prefix frontend run build` 通过。`python scripts/full_match.py` 通过 21 回合和复盘清屏检查，`python scripts/smoke.py` 与 `python scripts/live_smoke.py` 均通过。仅使用模拟数据、本地回环和模拟模型响应，实机验证仍待进行。
+
 ## v0.4 · 2026-12-30
 
 - 增加 `--live`、`--cs2-dir` 与 backend/observer_setup.py。同机安装自己的 GSI 配置并复用，自动生成独立的管理、HUD 和 GSI 令牌。Live 接入可与 `--deepseek` 组合。
