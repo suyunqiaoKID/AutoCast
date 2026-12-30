@@ -1,6 +1,5 @@
 """Observer snapshots only. Never infer a killer from aggregate statistics."""
 import hashlib
-
 from collections import deque
 from math import ceil
 from typing import Annotated
@@ -117,7 +116,8 @@ class Observer:
         m = packet.map or Map()
         s = self.state
         if (s.map and m.name and m.name != s.map) or (
-                s.phase == "gameover" and m.phase in ("warmup", "live")):
+                s.phase == "gameover" and m.phase in ("warmup", "live")) or (
+                m.phase == "warmup" and s.phase not in ("waiting", "warmup")):
             self.state = s = MatchState("live")
         s.events.clear()
         s.seq += 1

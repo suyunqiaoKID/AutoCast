@@ -1,0 +1,22 @@
+"""Start a single loopback-only broadcast instance."""
+import argparse
+import os
+from getpass import getpass
+
+import uvicorn
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--control", action="store_true", help="Set an admin token interactively")
+    args = parser.parse_args()
+    if args.control and not os.getenv("AUTOCAST_ADMIN_TOKEN"):
+        secret = getpass("Local admin token (16+ ASCII characters): ")
+        if len(secret) < 16 or not secret.isascii() or not secret.isprintable() or secret.strip() != secret:
+            parser.error("Use at least 16 printable ASCII characters, without outer spaces")
+        os.environ["AUTOCAST_ADMIN_TOKEN"] = secret
+    uvicorn.run("backend.app.main:app", host="127.0.0.1", port=8000, ws_max_size=4096)
+
+
+if __name__ == "__main__":
+    main()

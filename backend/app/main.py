@@ -10,7 +10,7 @@ from typing import Literal
 from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from .director import Style
 from .gsi import Snapshot
@@ -41,7 +41,8 @@ def create_app():
     if mode not in ("mock", "live") or not 0 <= delay <= 300 or not .05 <= interval <= 10:
         raise ValueError("Invalid mode or timing")
     if mode == "live" and (not all((admin, gsi, hud)) or len({admin, gsi, hud}) != 3
-                           or min(map(len, (admin, gsi, hud))) < 16):
+                           or min(map(len, (admin, gsi, hud))) < 16
+                           or gsi == "REPLACE_WITH_PRIVATE_GSI_TOKEN"):
         raise ValueError("Live mode requires three distinct tokens of at least 16 characters")
 
     @asynccontextmanager
@@ -62,8 +63,8 @@ def create_app():
     @api.get("/api/health")
     async def health():
         rt = api.state.runtime
-        return {"mode": mode, "delay": delay, "source": mode == "mock" or
-                (rt.received is not None and time.monotonic()-rt.received < 12)}
+        healthy = mode == "mock" or (rt.received is not None and time.monotonic()-rt.received < 12)
+        return {"mode": mode, "delay": delay, "source": healthy}
 
     @api.post("/api/gsi")
     async def receive(request: Request):
