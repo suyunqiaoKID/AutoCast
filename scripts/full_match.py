@@ -60,7 +60,7 @@ async def main():
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
         db = str(Path(directory)/"demo.sqlite")
-        os.environ.update(AUTOCAST_PORT=str(port), AUTOCAST_MODE="mock", AUTOCAST_DB=db,
+        os.environ.update(AUTOCAST_PORT=str(port), AUTOCAST_MODE="mock", AUTOCAST_DEEPSEEK="0", AUTOCAST_DB=db,
                           AUTOCAST_INTERVAL="0.05", AUTOCAST_DELAY="0.3", AUTOCAST_REVIEW_MODEL="")
         server = uvicorn.Server(uvicorn.Config("backend.app.main:app", port=port,
                                                host="127.0.0.1", log_level="warning"))

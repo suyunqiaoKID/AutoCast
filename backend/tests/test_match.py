@@ -10,6 +10,7 @@ class MatchTests(unittest.TestCase):
         sim, director = Simulator(), Director()
         s = sim.state
         seen, phases, scores = set(), set(), {}
+        quiet_trades = 0
         for tick in range(600):
             if not sim.advance(tick):
                 break
@@ -26,11 +27,21 @@ class MatchTests(unittest.TestCase):
                     self.assertEqual(len(s.captions), 1)
                 if e["kind"] == "kill":
                     self.assertTrue(next(p for p in s.players.values() if p.name == e["killer"]).alive)
-                    self.assertIn(e["victim"], s.captions[0]["text"])
+                    self.assertEqual(s.feed[0]["victim"], e["victim"])
+                    if s.captions and s.captions[0]["id"] == e["id"]:
+                        self.assertIn(e["victim"], s.captions[0]["text"])
+                    else:
+                        self.assertFalse(e["opening"])
+                        self.assertEqual(e["count"], 1)
+                        for side in ("CT", "T"):
+                            self.assertGreaterEqual(sum(p.alive and p.side == side
+                                                        for p in s.players.values()), 3)
+                        quiet_trades += 1
                 if e["kind"] == "win":
                     scores[e["team"]] = scores.get(e["team"], 0)+1
             for team in s.teams.values():
                 self.assertEqual(team["score"], scores.get(team["name"], 0))
+        self.assertGreater(quiet_trades, 0)
         self.assertIn("halftime", phases)
         self.assertEqual(s.phase, "gameover")
         self.assertEqual(max(scores.values()), 13)

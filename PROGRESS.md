@@ -1,5 +1,27 @@
 # AutoCaster 进度
 
+## v0.3 · 2026-12-30
+
+### 中文双人解说与可选的 DeepSeek
+
+- `backend/app/commentary.py` 调整主喊、残局、首杀反转和上一回合回顾。常规交火可只保留击杀提示。未启用 DeepSeek 时全场离线可运行。
+- `backend/app/deepseek.py` 与 `runtime.py` 实现异步接话、占位符、时效校验、错误退避和次数上限。`start.cmd` 支持 `--audition` 单次文字试稿与 `--deepseek` 整场解说，密钥可在本机终端隐藏输入。禁止与控制台、观战或图层令牌共用密钥。
+- 导播台显示请求、播出、丢弃、耗时和 API 返回的 token 数。模型字幕带 AI 标记，沿用本地双角色朗读。更新 README、环境示例、架构和接口调研。
+
+### 验收记录
+
+| 命令 | 结果 |
+| --- | --- |
+| `python -m unittest discover -s backend/tests -v` | 38 项通过。覆盖单次试稿、首杀和胜局接话、Live 残局、脱敏、令牌隔离、鉴权失败、过时回复、预算及模拟 HTTP 到 HUD WebSocket 的完整链路 |
+| `npm.cmd --prefix frontend run build` | TypeScript 和 Vite 生产构建通过 |
+| `python scripts/smoke.py` | 端口 18004，React 导播台、HUD、模拟语音、Vite 与双 WebSocket 通过，100 次本地控制至 HUD 解码 P95 为 15.04 ms |
+| `python scripts/full_match.py` | 21 回合，13 比 8，终场后第 445 帧清屏。SQLite 与延迟 HUD 一致 |
+| `python scripts/bench.py` | 2210 帧含 SQLite 写入的 P95 为 0.489 ms，1225 次规则文本构造的 P95 为 0.0068 ms |
+
+### 限制与下一步
+
+上述测试未请求付费服务，延迟数据不含模型推理、语音播放或视频。建议先单次试稿，再限制请求数跑模拟赛，记录实际接话延迟、重复率、被打断比例和事实偏差。未测试真实 GSI、真人声线或 OBS。正式赛事前须确认观战数据处理权限和语音授权。
+
 ## v0.2 · 2026-12-30
 
 ### 解说和模拟赛复盘

@@ -20,6 +20,12 @@ try {
   for(const item of ["全局静默","声音设置","模拟插播内容","待播 0","当前字幕"]) {
     assert.ok(studio.includes(item),item)
   }
+  const generated = {...f,captions:[{id:"example",kind:"dialogue",speaker:"B",text:"这分还早呢。"}],
+    deepseek:{model:"deepseek-flash",calls:1,limit:64,aired:1,dropped:0,latency:432,tokens:123,metered:1}}
+  const aiStudio = renderToStaticMarkup(createElement(Studio,{f:generated,control:()=>{},source:true}))
+  const aiHud = renderToStaticMarkup(createElement(Hud,{f:generated,online:true}))
+  for(const item of ["DeepSeek","deepseek-flash","123 tokens","432 ms"]) assert.ok(aiStudio.includes(item))
+  assert.ok(aiHud.includes("分析 · AI") && aiHud.includes("这分还早呢。"))
   const live = {...f,mode:"live",captions:[]}
   const idleHud = renderToStaticMarkup(createElement(Hud,{f:live,online:true}))
   const liveStudio = renderToStaticMarkup(createElement(Studio,{f:live,control:()=>{},source:true}))

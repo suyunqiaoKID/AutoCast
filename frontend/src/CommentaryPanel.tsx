@@ -70,6 +70,7 @@ export function CommentaryPanel({f,control,source}:{f:Frame;control:Command;sour
   const [sending,setSending] = useState(false)
   const [sent,setSent] = useState(false)
   const c = f.commentary
+  const ai = f.deepseek
   const current = source && !f.paused && !c.muted ? f.captions[0] : undefined
   const status = !source?"信号中断":f.paused?"模拟已暂停":c.muted?"全局静默":current?"当前字幕":"等待事件"
   const history = c.history.filter(line=>line.id!==current?.id)
@@ -81,8 +82,14 @@ export function CommentaryPanel({f,control,source}:{f:Frame;control:Command;sour
         {c.muted?"恢复解说":"全局静默"}
       </button>
     </div>
+    {ai?<div className="ai-status">
+      <div><b>DeepSeek</b><span>{ai.error??(ai.pending?"接话中":ai.calls>=ai.limit?"已达上限":"已启用")}</span></div>
+      <small>请求 {ai.calls}/{ai.limit} · 播出 {ai.aired} 句 · 丢弃 {ai.dropped} 组</small>
+      <small>{ai.model}{ai.latency!==null&&" · "+ai.latency+" ms"}
+        {ai.metered>0&&" · "+ai.tokens+" tokens"}</small>
+    </div>:<small className="local-status">本地规则 · DeepSeek 未启用</small>}
     <div className="call-status"><small>{status}</small><span>待播 {c.queued}　抢占 {c.interruptions}　丢弃 {c.dropped}</span></div>
-    {current&&<div className="call current" aria-live="polite"><b>{role(current)}</b>{current.text}</div>}
+    {current&&<div className="call current" aria-live="polite"><b>{role(current)}{current.kind==="dialogue"&&" · AI"}</b>{current.text}</div>}
     <Voice line={current}/>
     {f.mode==="mock"&&<form className="manual-call" onSubmit={async e=>{
       e.preventDefault()

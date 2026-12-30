@@ -11,6 +11,8 @@ export type Command = (action:string,value?:string,speaker?:"A"|"B")=>Promise<bo
 type Kill = {id:string; killer:string; victim:string; side:Side; weapon:string; count:number}
 export type Frame = {
   summary?: import("./Report").Summary
+  deepseek?: {model:string; calls:number; limit:number; aired:number; dropped:number
+    pending:boolean; error:string|null; latency:number|null; tokens:number; metered:number}
   match:string; seq:number; mode:"mock"|"live"; map:string; round:number; phase:string
   bomb:string; seconds:number|null; paused:boolean; delay:number
   teams:Record<Side,{name:string;score:number|null}>; players:Player[]

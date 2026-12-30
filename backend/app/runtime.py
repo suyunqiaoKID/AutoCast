@@ -5,6 +5,7 @@ from collections import deque
 
 from .commentary import narrate
 from .director import Director
+from .deepseek import Booth
 from .gsi import Observer
 from .simulator import Simulator
 from .review import LocalAnalyst, MatchReport
@@ -12,7 +13,8 @@ from .storage import Journal
 
 
 class Runtime:
-    def __init__(self, mode, path, delay, interval):
+    def __init__(self, mode, path, delay, interval, provider=None):
+        self.booth = Booth(provider) if provider else None
         self.mode, self.delay, self.interval = mode, delay, interval
         self.source = Simulator() if mode == "mock" else Observer()
         self.analyst = LocalAnalyst.configured() if mode == "mock" else None
@@ -44,21 +46,46 @@ class Runtime:
     def publish(self, now, raw, *, timer=False):
         s = self.state
         if not timer and self.mode == "mock":
+            if not self.booth and self.report.rounds:
+                for event in s.events:
+                    if event["kind"] == "start":
+                        event["previous"] = self.report.rounds[-1]
             self.report.observe(s)
             if self.summary is None and s.phase == "gameover":
                 self.summary = self.report.result(s)
                 if self.summary and self.analyst:
                     self.summary["method"] = "pending"
+        air = 0
+        if self.booth and not timer:
+            players = raw.get("allplayers") or {}
+            fresh = len(players) == 10 and all(
+                (p.get("state") or {}).get("health") is not None for p in players.values())
+            air = self.booth.observe(s, self.report, now, self.paused, fresh)
         narrate(s, now)
         if not timer:
             self.decision = self.director.decide(s, now)
         frame = dict(**s.view(), director=self.decision, paused=self.paused, delay=self.delay)
+        if self.booth:
+            frame["deepseek"] = self.booth.view()
         if self.summary:
             frame["summary"] = self.summary
         self.journal.save(frame, raw)
         # Serialize now: mutable scores must not leak into earlier delayed frames.
         self.pending.append((now+self.delay, json.dumps(frame, ensure_ascii=False)))
         self.release(now)
+        return air
+
+    def tick_booth(self, now):
+        if not self.booth:
+            return
+        s = self.state
+        changed, line = self.booth.poll(s, now)
+        if changed:
+            s.seq += 1
+            s.events.clear()
+            if line:
+                s.emit("dialogue", **line)
+            self.publish(now, {"timer": "dialogue"}, timer=True)
 
     def ingest(self, packet, raw, now):
         self.received = now
@@ -154,9 +181,11 @@ class Runtime:
         while True:
             now = time.monotonic()
             if self.mode == "mock" and not self.paused and now >= self.next_tick:
+                air = 0
                 if self.source.advance(now):
-                    self.publish(now, {"tick": self.source.tick, "events": self.state.events})
-                self.next_tick = now + self.interval
+                    air = self.publish(now, {"tick": self.source.tick, "events": self.state.events})
+                self.next_tick = now + max(self.interval, air)
+            self.tick_booth(now)
             self.tick_review(now)
             self.tick_commentary(now)
             self.release(now)

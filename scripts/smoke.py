@@ -19,7 +19,7 @@ ORIGIN = "http://127.0.0.1:5173"
 
 async def smoke():
     token = secrets.token_hex(20)
-    os.environ.update(AUTOCAST_MODE="mock", AUTOCAST_DB=":memory:", AUTOCAST_INTERVAL="0.2",
+    os.environ.update(AUTOCAST_MODE="mock", AUTOCAST_DEEPSEEK="0", AUTOCAST_DB=":memory:", AUTOCAST_INTERVAL="0.2",
                       AUTOCAST_DELAY="0", AUTOCAST_REVIEW_MODEL="", AUTOCAST_ADMIN_TOKEN=token)
     port = int(os.getenv("AUTOCAST_PORT", "8000"))
     backend = uvicorn.Server(uvicorn.Config("backend.app.main:app", host="127.0.0.1",

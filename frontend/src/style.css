@@ -115,3 +115,9 @@ article{border:1px solid var(--border);background:var(--card);border-radius:10px
 .report :is(td,th):nth-child(-n+2){text-align:left}
 .report tbody tr:first-child td:first-child{color:var(--gold)}
 @media(max-width:940px){.review-grid{grid-template-columns:1fr}}
+
+.local-status,.ai-status{display:block;margin-bottom:12px}
+.ai-status{background:#111518;padding:10px 12px;border-radius:6px;border:1px solid var(--border)}
+.ai-status>div{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--gold)}
+.ai-status b{color:#e9ebef}
+.ai-status small{display:block;margin-top:5px;letter-spacing:0}

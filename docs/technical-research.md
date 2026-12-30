@@ -15,3 +15,9 @@
 
 - 对照 MDN 的 [cancel](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/cancel)、[voiceschanged](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/voiceschanged_event)、[localService](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService)、[rate](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisUtterance/rate) 与 [volume](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisUtterance/volume)。使用测试声库验证本地筛选、取消及配置传递。实际中文发音与 OBS 输出未验证。
 - 参考 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 与 [本地兼容服务](https://docs.ollama.com/api/openai-compatibility)。使用非流式消息、JSON 对象、choices[0].message.content 和可选 usage.total_tokens。仅以 HTTP 测试替身验证协议，目标模型是否支持 JSON 格式仍需实测。
+
+## v0.3 DeepSeek 实时接话
+
+- 对照 [DeepSeek 首次调用](https://api-docs.deepseek.com/) 与 [Chat Completion](https://api-docs.deepseek.com/api/create-chat-completion/)。使用 Bearer 认证和 POST https://api.deepseek.com/chat/completions，默认 deepseek-flash，非流式，thinking.type 设为 disabled，max_tokens 为 160。仅接受正常结束的完整回复，用量读取 usage.total_tokens。
+- 根据 [JSON Output](https://api-docs.deepseek.com/guides/json_mode/) 设置 response_format.type 为 json_object，在提示中给出 JSON 样例，空内容和格式异常按失败处理。 [赛事公开介绍](https://www.csgo.com.cn/article/details/20241101/225768.html) 仅作解说背景参考。角色和台词为原创设计，未使用录音或真人音色。
+- 使用 HTTP 模拟响应验证请求和 WebSocket 字幕。尚未使用实际账户验证延迟、计费、模型输出质量或可用率。启用前请核对赛事数据外发权限。

@@ -24,7 +24,7 @@ PACKET = {
 
 
 def client(mode="mock"):
-    with patch.dict(os.environ, AUTOCAST_MODE=mode, AUTOCAST_DB=":memory:", AUTOCAST_PORT="8000",
+    with patch.dict(os.environ, AUTOCAST_MODE=mode, AUTOCAST_DEEPSEEK="0", AUTOCAST_DB=":memory:", AUTOCAST_PORT="8000",
                     AUTOCAST_ADMIN_TOKEN=ADMIN, AUTOCAST_GSI_TOKEN=GSI,
                     AUTOCAST_HUD_TOKEN=HUD, AUTOCAST_INTERVAL="2", AUTOCAST_DELAY="0"):
         return TestClient(create_app(), base_url=URL)

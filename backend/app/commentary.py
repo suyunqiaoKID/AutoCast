@@ -9,40 +9,97 @@ if TYPE_CHECKING:
 
 
 def describe(event, state):
+    """Short calls that still work if no language service is reachable."""
     kind = event["kind"]
+    turn = state.round
     if kind == "kill":
-        label = {2: "双杀", 3: "三杀", 4: "四杀", 5: "ACE"}.get(event["count"])
-        text = f'{event["killer"]} 击杀 {event["victim"]}'
+        name, victim, count = event["killer"], event["victim"], event["count"]
         if event.get("opening"):
-            return "A", text + "，拿到首杀！"
-        return "A", text + (f"，{label}！" if label else "！")
+            return "A", (
+                f"先看 {name}！{victim} 已经没了！",
+                f"{name} 先把 {victim} 摘了！",
+                f"首杀有了！{victim} 倒在 {name} 手上。",
+                f"{victim} 先走，{name} 开张了！",
+            )[turn % 4]
+        if count >= 2:
+            calls = {
+                2: (f"{victim} 也倒了，{name} 双杀！", f"又是 {name}！收掉 {victim}，双杀！"),
+                3: (f"{victim} 也没拦住！{name} 三杀！", f"还在杀！{name} 收掉 {victim}，三杀！"),
+                4: (f"{victim} 一倒，{name} 都四杀了！", f"{name}！{victim} 是第四个！"),
+                5: (f"最后是 {victim}！{name}，ACE！", f"{victim} 也没了！{name} 一个人包圆，ACE！"),
+            }
+            if count in calls:
+                return "A", calls[count][turn % 2]
+        alive = {side: sum(p.alive and p.side == side for p in state.players.values())
+                 for side in ("CT", "T")}
+        if alive["CT"] == alive["T"] == 1:
+            return "A", f"{name} 带走 {victim}，真成单挑了！"
+        if min(alive.values()) == 1 and max(alive.values()) >= 2:
+            solo = next(p for p in state.players.values() if p.alive and alive[p.side] == 1)
+            if name == solo.name:
+                return "A", f"{name} 先过 {victim} 这关，还得再打！"
+            return "A", f"{victim} 倒了！现在全指着 {solo.name} 了。"
+        return "A", (f"{name} 把 {victim} 收了。", f"{victim} 没了，{name} 拿到这个人头。")[turn % 2]
     if kind == "win":
         side = event["side"]
-        enemy = "T" if side == "CT" else "CT"
-        a, b = state.teams[side]["score"], state.teams[enemy]["score"]
-        score = "" if None in (a, b) else f"比分 {a} 比 {b}。"
+        opponent = "T" if side == "CT" else "CT"
+        a, b = state.teams[side]["score"], state.teams[opponent]["score"]
+        name = event["team"]
         prefix = "拆包成功，" if state.bomb == "defused" else ""
-        return "B", f'{prefix}{event["team"]} 拿下这分。{score}'
+        if None in (a, b):
+            return "A", f"{prefix}{name} 拿下这分。"
+        if a == b:
+            return "A", f"{prefix}{name} 把比分追平了！"
+        if a == b+1:
+            return "A", f"{prefix}{name} 领先一分！"
+        if a == 12 and state.mode == "mock":
+            return "A", f"{prefix}{name}，赛点到了！"
+        if a < b:
+            return "A", f"{prefix}{name} 追回一分，还差 {b-a} 分。"
+        return "A", f"{prefix}{a} 比 {b}，{name} 还在往前走。"
     if kind == "finish":
         return "A", f'比赛结束，恭喜 {event["team"]} 获胜！'
     if kind == "review":
         return "B", event["text"]
-    if kind == "manual":
+    if kind in ("manual", "dialogue"):
         return event["speaker"], event["text"]
     if kind == "start":
-        # Compare remaining cash, not loadout strength or predicted strategy.
-        line = f"第 {state.round} 回合。"
+        if turn == 1:
+            return "B", "来，先看这第一分，谁来开这个头？"
+        if turn == 13 and state.mode == "mock":
+            return "B", "换边了。刚才守的，这下得自己打进去了。"
+        previous = event.get("previous")
+        if previous:
+            best = previous["best"]
+            if best and best["count"] == 5:
+                return "B", f'{best["player"]} 上把那个五杀，导播可真省事。'
+            if previous["opening"] and previous["opening"] != previous["winner"]:
+                return "B", ("上把先拿的首杀，回头一看，分怎么没了？",
+                             "先收人头，最后把分送回去了，这账可不对啊。",
+                             "上把谁先掉人谁赢，差点给我看反了。")[(turn // 3) % 3]
+            if best and best["count"] >= 3 and best["team"] != previous["winner"]:
+                return "B", f'{best["player"]} 上把杀了 {best["count"]} 个，还是差这口气。'
+        a, b = state.teams["CT"]["score"], state.teams["T"]["score"]
+        if None not in (a, b):
+            if a == b:
+                return "B", "又回到同一起跑线了，这一分谁都想要。"
+            if max(a, b) == 12 and state.mode == "mock":
+                return "B", "这一分再丢，可就没下一把了。"
+            if abs(a-b) == 1:
+                return "B", "就差一分，追平还是拉开？"
         balances = [[p.money for p in state.players.values() if p.side == side]
                     for side in ("CT", "T")]
         if all(len(team) == 5 and None not in team for team in balances):
             gap = sum(balances[0]) - sum(balances[1])
-            if gap:
-                line += f'{"防守" if gap > 0 else "进攻"}方现金多 {abs(gap)}。'
-        return "B", line
+            if abs(gap) >= 4000:
+                return "B", f'{"防守" if gap > 0 else "进攻"}方手里的余钱多，下一把可能好起一点。'
+        return "B", ("看看这把谁先动手。", "这回谁能先打开局面？", "先别急着下结论，看第一波。")[turn % 3]
+    if kind == "plant":
+        return "A", ("包下了！这回得赶紧拆。", "包一放，压力给到防守方！",
+                     "包下了，时间可不等人。")[turn % 3]
     return {
-        "plant": ("A", "C4 已安装！"),
-        "defuse": ("A", "C4 已拆除！"),
-        "half": ("B", "上半场结束，双方即将交换阵营。"),
+        "defuse": ("A", "拆掉了！这分守住了！"),
+        "half": ("B", "上半场到这儿，接下来看换边。"),
     }.get(kind)
 
 
@@ -50,6 +107,7 @@ def describe(event, state):
 RULES = {
     "start": (10, 3, 3),
     "manual": (20, 5, 3),
+    "dialogue": (18, 2, 2.3),
     "kill": (40, 2.6, 1.8),
     "plant": (78, 2, 1),
     "defuse": (85, 2, 1.6),
@@ -93,6 +151,11 @@ class CommentaryScheduler:
         self.history = deque(maxlen=8)
         self.closed = False
 
+    def stop_dialogue(self):
+        if self.active and self.active.kind == "dialogue":
+            self.active = None
+            self.ready = self.until = -inf
+
     def silence(self):
         self.active = None
         self.pending.clear()
@@ -113,10 +176,15 @@ class CommentaryScheduler:
         if event["round"] != state.round or kind not in RULES or event["id"] in self.seen:
             return
         self.seen.add(event["id"])
-        if self.muted or (self.closed and kind not in TERMINAL and kind != "review"):
+        if self.muted or (self.closed and kind not in TERMINAL and kind not in ("review", "dialogue")):
             return
         priority, wait, hold = RULES[kind]
         if kind == "kill":
+            # Let the feed carry routine trades while both teams still have numbers.
+            if event.get("opening") is False and event["count"] == 1 and all(
+                    sum(p.alive and p.side == side for p in state.players.values()) >= 3
+                    for side in ("CT", "T")):
+                return
             if event.get("opening"):
                 priority = 55
             elif event["count"] >= 2:

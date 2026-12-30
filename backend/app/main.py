@@ -13,6 +13,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
 
 from .director import Style
+from .deepseek import DeepSeek, Settings
 from .gsi import Snapshot
 from .runtime import Runtime
 
@@ -51,9 +52,14 @@ def create_app():
                            or gsi == "REPLACE_WITH_PRIVATE_GSI_TOKEN"):
         raise ValueError("Live mode requires three distinct tokens of at least 16 characters")
 
+    settings = Settings.configured()
+    if settings and settings.key in (admin, gsi, hud):
+        raise ValueError("Use a separate DeepSeek API key and local tokens")
+
     @asynccontextmanager
     async def lifespan(app):
-        runtime = app.state.runtime = Runtime(mode, path, delay, interval)
+        provider = DeepSeek(settings) if settings else None
+        runtime = app.state.runtime = Runtime(mode, path, delay, interval, provider)
         task = asyncio.create_task(runtime.run())
         try:
             yield
@@ -65,6 +71,8 @@ def create_app():
                 runtime.analysis.cancel()
                 with suppress(asyncio.CancelledError):
                     await runtime.analysis
+            if runtime.booth:
+                await runtime.booth.close()
             runtime.journal.close()
 
     api = FastAPI(title="AutoCaster", lifespan=lifespan, docs_url=None, redoc_url=None)
